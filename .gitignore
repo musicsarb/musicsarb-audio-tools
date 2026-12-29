@@ -1,0 +1,10 @@
+# Ignore everything by default
+*
+
+# Allow public project files only
+!/.gitignore
+!/README.md
+!/LICENSE
+!/musicsarb.py
+!/pyproject.toml
+!/test_tools.py
