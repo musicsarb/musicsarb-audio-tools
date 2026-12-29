@@ -1,37 +1,102 @@
 # MusicSarb Audio Tools
 
-**Check a mix before you export the next version.** Measure loudness, compare two renders, scan a batch of files or track down a stuck MIDI note. Each command prints JSON and leaves your originals untouched.
+[![Tests](https://github.com/musicsarb/musicsarb-audio-tools/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/musicsarb/musicsarb-audio-tools/actions/workflows/tests.yml)
+[![Release](https://img.shields.io/github/v/release/musicsarb/musicsarb-audio-tools?color=blue)](https://github.com/musicsarb/musicsarb-audio-tools/releases)
+![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
+[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-[Quick start](#quick-start) · [Compare mixes](#compare-mixes) · [Batch reports](#batch-reports) · [MIDI checks](#midi-checks) · [Measurement limits](#measurement-limits)
+**Open-source audio analysis tools for music producers, audio engineers and developers.**
 
-## Quick start
+Measure loudness, compare mixes, estimate tempo and musical key, analyze multiple audio exports and identify MIDI note errors directly from the command line.
 
-Install Python 3.10 or newer. Open a terminal in the folder containing `pyproject.toml` and run these commands in a virtual environment.
+All analysis runs locally and leaves your original files untouched.
 
-```sh
+[Features](#features) · [Installation](#installation) · [Usage](#usage) · [Testing](#testing) · [Roadmap](#roadmap) · [Contributing](#contributing)
+
+---
+
+## Features
+
+| Feature | Description |
+| --- | --- |
+| BPM Detection | Estimate the tempo of audio files |
+| Key Estimation | Identify likely major and minor keys |
+| Loudness Analysis | Measure integrated LUFS |
+| Peak Analysis | Measure sample peaks and RMS levels |
+| Audio Diagnostics | Detect near-full-scale samples and DC offset |
+| Loudness Comparison | Calculate gain differences between two mixes |
+| Batch Processing | Analyze multiple audio files in one command |
+| MIDI Validation | Identify unmatched and unclosed MIDI notes |
+| JSON Reports | Generate machine-readable analysis reports |
+| Local Processing | Analyze files without uploading audio |
+
+## Installation
+
+### Requirements
+
+- Python 3.10 or newer
+- pip
+- Git if cloning the repository
+
+### Clone the repository
+
+```bash
+git clone https://github.com/musicsarb/musicsarb-audio-tools.git
+cd musicsarb-audio-tools
+```
+
+### Install
+
+```bash
 python -m pip install .
+```
+
+### Verify installation
+
+```bash
 musicsarb --version
+```
+
+Expected output:
+
+```text
+musicsarb 0.2.0
+```
+
+If the command is unavailable, use `python -m musicsarb` instead.
+
+## Usage
+
+### 1. Analyze an audio file
+
+```bash
 musicsarb analyze "mix.wav"
 ```
 
-Use your own file paths. WAV and FLAC are recommended. Other formats depend on your installed libsndfile. If the shell cannot find the command, use `python -m musicsarb` in place of `musicsarb`.
+The analysis includes:
 
-| Question | Report fields |
-| --- | --- |
-| How loud is the whole track? | `integrated_lufs`, `rms_dbfs` |
-| How close is it to full scale? | `sample_peak_dbfs`, `near_full_scale_samples` |
-| What did I export? | `seconds`, `sample_rate`, `channels`, `max_dc_offset` |
-| What tempo and key might fit? | `estimated_bpm`, `estimated_key` |
+- Audio duration
+- Sample rate
+- Channel count
+- Sample peak level
+- RMS level
+- Integrated loudness
+- Near-full-scale sample count
+- Maximum DC offset
+- Estimated BPM
+- Estimated musical key
 
-A JSON `null` means that measurement was unavailable.
+WAV and FLAC are recommended. Additional format support depends on the installed libsndfile version.
 
-## Compare mixes
+### 2. Compare two mixes
 
-```sh
+```bash
 musicsarb compare "mix.wav" "reference.flac"
 ```
 
-The first file is the one you would adjust. The second is the target. For a mix at −16 LUFS with a −2 dBFS peak and a reference at −12 LUFS, the relevant fields would read
+Calculate the gain required for the first audio file to match the integrated loudness of the second.
+
+Example report excerpt:
 
 ```json
 {
@@ -41,51 +106,194 @@ The first file is the one you would adjust. The second is the target. For a mix 
 }
 ```
 
-Here, boosting the mix by 4 dB would push its sample peak above full scale. For a level-matched listening comparison, turn the reference down by 4 dB instead. The command only calculates gain.
+This example indicates that increasing the first mix by 4 dB would push its predicted sample peak above full scale.
 
-## Batch reports
+The command calculates gain without modifying either audio file.
 
-```sh
-musicsarb batch "mix 1.wav" "mix 2.wav" "master.flac" > report.json
+### 3. Batch audio analysis
+
+```bash
+musicsarb batch "mix1.wav" "mix2.wav" "master.flac"
 ```
 
-Files are processed one at a time in input order. Each entry in `results` has a filename and either an analysis or an error. A failed file does not stop the remaining checks. Exit status 0 means success, 1 means a batch included failures and 2 indicates a usage or single-file error.
+Save the results as a JSON report:
 
-## MIDI checks
-
-```sh
-musicsarb midi "part.mid"
+```bash
+musicsarb batch "mix1.wav" "mix2.wav" "master.flac" > report.json
 ```
 
-Check `unclosed_notes` for missing releases and `unmatched_offs` for releases without a matching start. The report also lists tracks, ticks per beat and note starts.
+Files are processed individually in input order. If one file fails, the remaining files can still be analyzed.
+
+### 4. MIDI validation
+
+```bash
+musicsarb midi "melody.mid"
+```
+
+Detect:
+
+- Unclosed MIDI notes
+- Unmatched note-off events
+- Total note starts
+- MIDI track count
+- Ticks per beat
+
+### 5. Command-line help
+
+```bash
+musicsarb --help
+```
+
+## Command Reference
+
+| Command | Purpose |
+| --- | --- |
+| `musicsarb analyze` | Analyze a single audio file |
+| `musicsarb compare` | Compare integrated loudness |
+| `musicsarb batch` | Analyze multiple audio files |
+| `musicsarb midi` | Validate MIDI note events |
+| `musicsarb --version` | Display installed version |
+| `musicsarb --help` | Display available commands |
+
+## Dependencies
+
+| Library | Purpose |
+| --- | --- |
+| NumPy | Numerical processing |
+| SciPy | Digital signal processing |
+| SoundFile | Audio file decoding |
+| pyloudnorm | Integrated loudness measurement |
+| Mido | MIDI file processing |
+
+Dependencies are installed automatically through pip.
+
+## Testing
+
+The project includes 12 automated tests covering audio analysis, loudness comparison, batch processing, MIDI validation and error handling.
+
+Run the test suite:
+
+```bash
+python -m unittest -v
+```
+
+Tests generate temporary synthetic audio and MIDI data locally.
+
+GitHub Actions is configured to test the project across Python 3.10, 3.11 and 3.12.
+
+[View GitHub Actions](https://github.com/musicsarb/musicsarb-audio-tools/actions)
 
 ## Privacy
 
-Analysis runs locally without network calls or API keys. Batch reports include filenames. Review those names before sharing a report. Keep recordings, client files and credentials outside the repository.
+- Local audio processing
+- No audio uploads required
+- No API keys required
+- No OpenAI account required
+- Original audio files remain unchanged
 
-## Measurement limits
+Batch reports contain filenames. Review reports before sharing them publicly.
 
-- Audio must be mono or stereo at 8 kHz or higher. The complete file is decoded into memory. Use short exports on memory-constrained devices.
-- Sample peaks exclude intersample peaks. Samples at or above 0.999 absolute amplitude are counted per channel. This is a warning indicator and cannot establish clipping by itself.
-- Loudness uses pyloudnorm. Silence, gated material or clips shorter than 400 ms can return null. Comparison requires two measurable files.
-- Tempo and key use the first 90 seconds summed to mono. Tempo follows repeated attacks from 60 to 200 BPM and needs at least four seconds. Half-time and double-time readings are possible. Key uses spectral peaks and Krumhansl–Kessler profiles. Treat both estimates as hints, especially for sparse or changing arrangements.
-- MIDI checks pair note events by channel and pitch across merged tracks, including zero-velocity note releases. They support type 0 and 1 files with metrical timing. Sustain pedal behavior and device-specific messages are outside the check.
+## Measurement Limits
 
-## Development
+- Audio must be mono or stereo at 8 kHz or higher.
+- Audio files are decoded into memory.
+- BPM estimation operates approximately between 60 and 200 BPM.
+- Tempo and key estimation use the first 90 seconds of audio.
+- Half-time and double-time tempo readings are possible.
+- Musical key detection is an estimate.
+- Sample peak measurements exclude intersample peaks.
+- Near-full-scale samples do not necessarily indicate clipping.
+- Silence and very short audio clips may return unavailable loudness measurements.
+- MIDI validation supports type 0 and type 1 files with metrical timing.
 
-ChatGPT and Codex assisted with coding and testing. Contributors can use [GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra) in Codex to review changes or suggest tests using synthetic audio. The toolkit runs locally and requires no OpenAI account or API key.
+A JSON `null` indicates that a measurement was unavailable.
 
-Run `python -m unittest -v` after installation. The tests generate temporary audio and MIDI data locally.
+## AI-Assisted Development
 
-To [report an issue](https://github.com/musicsarb/musicsarb-audio-tools/issues), include your operating system, Python version, toolkit version and a minimal example using synthetic data. Remove personal paths and file names.
+MusicSarb Audio Tools was developed with assistance from OpenAI ChatGPT and Codex.
 
-## Changes in 0.2.0
+Contributors can use [GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra) in Codex to assist with:
 
-- Analyze multiple exports with one command and keep results for readable files.
-- Flag predicted sample peaks above full scale when comparing mixes.
-- Check the installed version with `musicsarb --version`.
-- Run the test suite directly from the project root.
+- Code review
+- Debugging
+- Automated test development
+- Documentation
+- Performance optimization
+- Future feature development
+
+The audio analysis engine runs independently using local Python libraries.
+
+## Changelog
+
+### v0.2.0
+
+- Added batch audio analysis
+- Added predicted peak overload warnings
+- Improved command-line help
+- Added version reporting
+- Expanded automated tests from 6 to 12
+- Improved error handling
+- Updated documentation
+
+### v0.1.0
+
+- Initial audio analysis toolkit
+- BPM and musical key estimation
+- Integrated LUFS measurement
+- RMS and sample peak analysis
+- Loudness comparison
+- MIDI note validation
+
+[View Releases](https://github.com/musicsarb/musicsarb-audio-tools/releases)
+
+## Roadmap
+
+- [x] Audio analysis
+- [x] BPM and key estimation
+- [x] Loudness comparison
+- [x] MIDI validation
+- [x] Batch audio processing
+- [x] JSON reporting
+- [x] Automated test suite
+- [ ] Waveform visualization
+- [ ] Frequency spectrum analysis
+- [ ] Stereo correlation measurement
+- [ ] True peak measurement
+- [ ] CSV report export
+- [ ] Improved tempo detection
+- [ ] Desktop graphical interface
+
+Roadmap items are proposed improvements and may change.
+
+## Contributing
+
+Contributions, bug reports and feature suggestions are welcome.
+
+1. Fork the repository.
+2. Create a feature branch.
+3. Implement your changes.
+4. Add or update tests.
+5. Run the test suite.
+6. Submit a pull request.
+
+Use synthetic test data or audio you have permission to distribute.
+
+## Support
+
+Found a bug or have a feature suggestion?
+
+[Open an Issue](https://github.com/musicsarb/musicsarb-audio-tools/issues)
+
+Include your operating system, Python version, toolkit version and a minimal reproducible example.
+
+## Author
+
+**MusicSarb**
+
+[GitHub Profile](https://github.com/musicsarb) · [Repository](https://github.com/musicsarb/musicsarb-audio-tools)
 
 ## License
 
-[MIT](LICENSE) · MusicSarb
+Distributed under the [MIT License](LICENSE).
+
+Copyright © 2026 MusicSarb
